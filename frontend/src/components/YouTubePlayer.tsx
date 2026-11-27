@@ -15,9 +15,16 @@ import {
   Sparkles,
   ArrowRight,
   Gauge,
+  Languages,
+  Settings,
 } from "lucide-react";
 
 const PLAYBACK_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+const AUDIO_LANGUAGES = [
+  { code: "auto", label: "Auto" },
+  { code: "hi", label: "Hindi (HI)" },
+  { code: "en", label: "English (EN)" },
+];
 
 interface YouTubePlayerProps {
   videoId: string;
@@ -83,10 +90,14 @@ export default function YouTubePlayer({
   const [showControls, setShowControls] = useState(true);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [showSpeedMenu, setShowSpeedMenu] = useState<boolean>(false);
+  const [audioLang, setAudioLang] = useState<string>("auto");
+  const [showLangMenu, setShowLangMenu] = useState<boolean>(false);
+  const [showNativeSettings, setShowNativeSettings] = useState<boolean>(false);
   const [shortcutFeedback, setShortcutFeedback] = useState<string | null>(null);
   const playbackRateRef = useRef<number>(1);
   const isPlayingRef = useRef<boolean>(false);
   const speedMenuRef = useRef<HTMLDivElement>(null);
+  const langMenuRef = useRef<HTMLDivElement>(null);
   const controlsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const feedbackTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -209,7 +220,7 @@ export default function YouTubePlayer({
           autoplay: autoPlay ? 1 : 0,
           start: Math.floor(initialStartTimeRef.current),
           end: Math.ceil(endTimeRef.current),
-          controls: 0,           // Hide YouTube's default controls (Requirement 3)
+          controls: showNativeSettings ? 1 : 0, // Toggleable native controls for YouTube Audio Track gear
           disablekb: 1,          // Disable keyboard scrubbing across full video
           modestbranding: 1,     // Minimal branding
           rel: 0,                // No related videos
@@ -217,6 +228,7 @@ export default function YouTubePlayer({
           iv_load_policy: 3,     // Hide annotations
           playsinline: 1,
           enablejsapi: 1,
+          ...(audioLang !== "auto" ? { hl: audioLang, cc_lang_pref: audioLang } : {}),
           origin: typeof window !== "undefined" ? window.location.origin : undefined,
         },
         events: {
@@ -283,7 +295,7 @@ export default function YouTubePlayer({
         playerRef.current = null;
       }
     };
-  }, [videoId, autoPlay, monitorBoundary]);
+  }, [videoId, autoPlay, monitorBoundary, audioLang, showNativeSettings]);
 
   // 3. Handle Topic/Segment Switching Immediately
   useEffect(() => {
@@ -323,6 +335,9 @@ export default function YouTubePlayer({
       if (speedMenuRef.current && !speedMenuRef.current.contains(e.target as Node)) {
         setShowSpeedMenu(false);
       }
+      if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
+        setShowLangMenu(false);
+      }
     };
     document.addEventListener("fullscreenchange", handleFullscreenChange);
     document.addEventListener("mousedown", handleClickOutside);
@@ -332,7 +347,7 @@ export default function YouTubePlayer({
     };
   }, []);
 
-  // Load persisted playback speed
+  // Load persisted playback speed & audio language
   useEffect(() => {
     try {
       const savedRate = localStorage.getItem("gyantra_playback_rate");
@@ -346,8 +361,40 @@ export default function YouTubePlayer({
           }
         }
       }
+      const savedLang = localStorage.getItem("gyantra_audio_lang");
+      if (savedLang && ["auto", "hi", "en"].includes(savedLang)) {
+        setAudioLang(savedLang);
+      }
     } catch {}
   }, []);
+
+  const handleAudioLangChange = (langCode: string) => {
+    if (playerRef.current && typeof playerRef.current.getCurrentTime === "function") {
+      try {
+        const cur = playerRef.current.getCurrentTime();
+        if (cur >= startTimeRef.current && cur < endTimeRef.current) {
+          initialStartTimeRef.current = cur;
+        }
+      } catch {}
+    }
+    setAudioLang(langCode);
+    setShowLangMenu(false);
+    try {
+      localStorage.setItem("gyantra_audio_lang", langCode);
+    } catch {}
+  };
+
+  const handleToggleNativeSettings = () => {
+    if (playerRef.current && typeof playerRef.current.getCurrentTime === "function") {
+      try {
+        const cur = playerRef.current.getCurrentTime();
+        if (cur >= startTimeRef.current && cur < endTimeRef.current) {
+          initialStartTimeRef.current = cur;
+        }
+      } catch {}
+    }
+    setShowNativeSettings((prev) => !prev);
+  };
 
   // Playback Speed Change
   const handlePlaybackRateChange = (rate: number) => {
@@ -606,12 +653,12 @@ export default function YouTubePlayer({
       {/* 16:9 Video Player Viewport */}
       <div
         className={`relative w-full ${isFullscreen ? "h-full" : "aspect-video"} bg-black flex items-center justify-center overflow-hidden`}
-        onClick={handleTogglePlayPause}
+        onClick={showNativeSettings ? undefined : handleTogglePlayPause}
       >
         {/* Mount container for YouTube IFrame */}
         <div
           ref={playerIframeWrapperRef}
-          className="w-full h-full pointer-events-none"
+          className={`w-full h-full ${showNativeSettings ? "pointer-events-auto" : "pointer-events-none"}`}
         />
 
         {/* Buffering indicator */}
@@ -755,6 +802,53 @@ export default function YouTubePlayer({
               <Clock className="w-3 h-3 text-amber-400" />
               <span>Duration: {formatDetailedDuration(segmentDuration)}</span>
             </div>
+
+            {/* Audio Language Preference (hl) */}
+            <div ref={langMenuRef} className="relative">
+              <button
+                onClick={() => setShowLangMenu((prev) => !prev)}
+                className="flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 transition font-mono text-[11px]"
+                title="Player Language / Audio Preference"
+              >
+                <Languages className="w-3.5 h-3.5 text-amber-400" />
+                <span className="uppercase">{audioLang}</span>
+              </button>
+
+              {showLangMenu && (
+                <div className="absolute bottom-full right-0 mb-2 w-32 bg-slate-900 border border-slate-700 rounded-xl shadow-xl py-1 z-50 overflow-hidden">
+                  <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-800">
+                    Language
+                  </div>
+                  {AUDIO_LANGUAGES.map((lang) => (
+                    <button
+                      key={lang.code}
+                      onClick={() => handleAudioLangChange(lang.code)}
+                      className={`w-full text-left px-3 py-1.5 text-xs flex items-center justify-between transition ${
+                        audioLang === lang.code
+                          ? "bg-amber-500/15 text-amber-400 font-bold"
+                          : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                      }`}
+                    >
+                      <span>{lang.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Toggle Native YouTube Settings Gear (for multi-audio track switching) */}
+            <button
+              onClick={handleToggleNativeSettings}
+              className={`flex items-center gap-1 px-2 py-1 rounded-lg border transition text-[11px] ${
+                showNativeSettings
+                  ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                  : "bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border-slate-800"
+              }`}
+              title="Show YouTube's native gear menu to switch Audio Track (e.g. Hindi / English)"
+            >
+              <Settings className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Audio Track</span>
+            </button>
 
             {/* Playback Speed Control */}
             <div ref={speedMenuRef} className="relative">
