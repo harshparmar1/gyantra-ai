@@ -15,6 +15,8 @@ import {
 import {
   loginUser,
   registerUser,
+  sendRegisterOtp,
+  verifyRegisterOtp,
   forgotPassword,
   verifyResetOtp,
   resetPassword,
@@ -34,6 +36,10 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [otp, setOtp] = useState("");
+  const [regOtpSent, setRegOtpSent] = useState(false);
+  const [regOtpVerified, setRegOtpVerified] = useState(false);
+  const [isSendingRegOtp, setIsSendingRegOtp] = useState(false);
+  const [isVerifyingRegOtp, setIsVerifyingRegOtp] = useState(false);
 
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,17 +65,66 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
     }
   };
 
+  const handleSendRegisterOtp = async () => {
+    if (!email.trim() || !email.includes("@")) {
+      setError("Please enter a valid email address first.");
+      return;
+    }
+    setError(null);
+    setSuccessMsg(null);
+    setIsSendingRegOtp(true);
+    try {
+      const res = await sendRegisterOtp(email, name);
+      setRegOtpSent(true);
+      setRegOtpVerified(false);
+      setSuccessMsg(res.message);
+    } catch (err: any) {
+      setError(err.message || "Could not send registration OTP.");
+    } finally {
+      setIsSendingRegOtp(false);
+    }
+  };
+
+  const handleVerifyRegisterOtp = async () => {
+    if (otp.length < 6) {
+      setError("Please enter the 6-digit OTP sent to your email.");
+      return;
+    }
+    setError(null);
+    setSuccessMsg(null);
+    setIsVerifyingRegOtp(true);
+    try {
+      const res = await verifyRegisterOtp(email, otp);
+      setRegOtpVerified(true);
+      setSuccessMsg(res.message);
+    } catch (err: any) {
+      setError(err.message || "Invalid or expired OTP.");
+    } finally {
+      setIsVerifyingRegOtp(false);
+    }
+  };
+
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (!regOtpVerified) {
+      setError("Please verify your email with the OTP first.");
+      return;
+    }
     if (password.length < 6) {
       setError("Password must be at least 6 characters.");
       return;
     }
     setIsLoading(true);
     try {
-      const res = await registerUser({ name, email, password });
-      onAuthSuccess(res.user, res.token);
+      await registerUser({ name, email, password, otp });
+      // Auto-fill email & password in Login form and switch to Login view
+      setName("");
+      setOtp("");
+      setRegOtpSent(false);
+      setRegOtpVerified(false);
+      setMode("login");
+      setSuccessMsg("Registration successful! Your email and password are ready—click Sign In to log in.");
     } catch (err: any) {
       setError(err.message || "Registration failed.");
     } finally {
@@ -274,19 +329,73 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Email Address</label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="w-full pl-10 pr-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
-                />
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-semibold text-slate-300">Email Address</label>
+                {regOtpVerified && (
+                  <span className="text-[11px] font-bold text-emerald-400 flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Email Verified
+                  </span>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setRegOtpSent(false);
+                      setRegOtpVerified(false);
+                      setOtp("");
+                    }}
+                    placeholder="you@example.com"
+                    className="w-full pl-10 pr-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+                {email.trim().includes("@") && !regOtpVerified && (
+                  <button
+                    type="button"
+                    onClick={handleSendRegisterOtp}
+                    disabled={isSendingRegOtp}
+                    className="px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-slate-950 font-bold text-xs whitespace-nowrap transition"
+                  >
+                    {isSendingRegOtp ? "Sending..." : regOtpSent ? "Resend OTP" : "Send OTP"}
+                  </button>
+                )}
               </div>
             </div>
+
+            {regOtpSent && !regOtpVerified && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                  Enter 6-Digit Email OTP
+                </label>
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <KeyRound className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      maxLength={6}
+                      value={otp}
+                      onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
+                      placeholder="123456"
+                      className="w-full pl-10 pr-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm font-mono tracking-widest text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleVerifyRegisterOtp}
+                    disabled={isVerifyingRegOtp || otp.length < 6}
+                    className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-bold text-xs whitespace-nowrap transition"
+                  >
+                    {isVerifyingRegOtp ? "Checking..." : "Verify OTP"}
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1.5">Password (min 6 chars)</label>
@@ -306,10 +415,10 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
 
             <button
               type="submit"
-              disabled={isLoading}
-              className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 transition"
+              disabled={isLoading || !regOtpVerified}
+              className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 disabled:cursor-not-allowed text-slate-950 font-bold text-sm flex items-center justify-center gap-2 transition"
             >
-              <span>{isLoading ? "Creating account..." : "Create Account"}</span>
+              <span>{isLoading ? "Creating account..." : regOtpVerified ? "Create Account" : "Verify Email OTP to Register"}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>

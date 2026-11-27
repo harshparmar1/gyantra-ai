@@ -1,6 +1,8 @@
 from fastapi import APIRouter, HTTPException, Header, status
 from typing import Optional
 from app.models.schemas import (
+    SendRegisterOtpRequest,
+    VerifyRegisterOtpRequest,
     RegisterRequest,
     LoginRequest,
     AuthResponse,
@@ -13,9 +15,25 @@ from app.services.auth_service import AuthService
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
 
+@router.post("/send-register-otp")
+async def send_register_otp(payload: SendRegisterOtpRequest):
+    res = await AuthService.send_register_otp(payload.email, payload.name or "Student")
+    if not res.get("success"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=res.get("message", "Could not send OTP"))
+    return res
+
+
+@router.post("/verify-register-otp")
+async def verify_register_otp(payload: VerifyRegisterOtpRequest):
+    res = await AuthService.verify_register_otp(payload.email, payload.otp)
+    if not res.get("success"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=res.get("message", "OTP verification failed"))
+    return res
+
+
 @router.post("/register", response_model=AuthResponse)
 async def register(payload: RegisterRequest):
-    res = await AuthService.register_user(payload.name, payload.email, payload.password)
+    res = await AuthService.register_user(payload.name, payload.email, payload.password, payload.otp)
     if not res.get("success"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=res.get("message", "Registration failed"))
     return AuthResponse(**res)

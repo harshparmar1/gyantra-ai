@@ -139,7 +139,29 @@ export async function fetchUserCourses(userId: string): Promise<{ user_id: strin
   return res.json();
 }
 
-export async function registerUser(payload: { name: string; email: string; password: string }): Promise<AuthResponse> {
+export async function sendRegisterOtp(email: string, name?: string): Promise<{ success: boolean; message: string }> {
+  const res = await fetch(`${API_BASE}/api/auth/send-register-otp`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, name }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || "Failed to send OTP");
+  return data;
+}
+
+export async function verifyRegisterOtp(email: string, otp: string): Promise<{ success: boolean; message: string }> {
+  const res = await fetch(`${API_BASE}/api/auth/verify-register-otp`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, otp }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || "OTP verification failed");
+  return data;
+}
+
+export async function registerUser(payload: { name: string; email: string; password: string; otp: string }): Promise<AuthResponse> {
   const res = await fetch(`${API_BASE}/api/auth/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

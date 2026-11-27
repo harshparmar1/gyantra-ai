@@ -211,10 +211,19 @@ class ProgressDashboardResponse(BaseModel):
     days: List[DayPlan] = []
 
 # ----------------- Auth & Course Status Models -----------------
+class SendRegisterOtpRequest(BaseModel):
+    email: str
+    name: Optional[str] = "Student"
+
+class VerifyRegisterOtpRequest(BaseModel):
+    email: str
+    otp: str
+
 class RegisterRequest(BaseModel):
     name: str
     email: str
     password: str
+    otp: str
 
 class LoginRequest(BaseModel):
     email: str
