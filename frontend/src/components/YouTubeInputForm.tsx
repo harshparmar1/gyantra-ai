@@ -81,13 +81,13 @@ export default function YouTubeInputForm({ onPlanGenerated }: Props) {
         if (pInfo.items.length > 0) {
           const firstVid = await fetchVideoInfo(pInfo.items[0].video_id);
           setVideoInfo(firstVid);
-          await checkCaptions(pInfo.items[0].video_id);
+          await checkCaptions(pInfo.items[0].video_id, (firstVid.chapters?.length || 0) >= 2);
         }
       } else if (valRes.video_id) {
         setStatusMessage("Fetching video metadata and duration...");
         const vInfo = await fetchVideoInfo(valRes.video_id);
         setVideoInfo(vInfo);
-        await checkCaptions(valRes.video_id);
+        await checkCaptions(valRes.video_id, (vInfo.chapters?.length || 0) >= 2);
       }
     } catch (err: any) {
       setValidationError(err.message || "Failed to retrieve YouTube details.");
@@ -97,18 +97,28 @@ export default function YouTubeInputForm({ onPlanGenerated }: Props) {
     }
   };
 
-  const checkCaptions = async (videoId: string) => {
+  const checkCaptions = async (videoId: string, hasChapters = false) => {
     try {
       const transRes = await extractTranscript(videoId);
       setTranscriptAvailable(transRes.available);
-      setTranscriptMessage(transRes.message || "");
-      if (!transRes.available) {
-        setShowManualUpload(true);
+      if (!transRes.available && hasChapters) {
+        setTranscriptMessage("Using detected YouTube chapters for topic segmentation (manual transcript optional).");
+        setShowManualUpload(false);
+      } else {
+        setTranscriptMessage(transRes.message || "");
+        if (!transRes.available) {
+          setShowManualUpload(true);
+        }
       }
     } catch {
       setTranscriptAvailable(false);
-      setTranscriptMessage("Captions unavailable. You can paste a manual transcript below.");
-      setShowManualUpload(true);
+      if (hasChapters) {
+        setTranscriptMessage("Using detected YouTube chapters for topic segmentation (manual transcript optional).");
+        setShowManualUpload(false);
+      } else {
+        setTranscriptMessage("Captions unavailable. You can paste a manual transcript below.");
+        setShowManualUpload(true);
+      }
     }
   };
 

@@ -117,7 +117,15 @@ class TranscriptService:
                 "message": "This YouTube video is unavailable or private."
             }
         except Exception as e:
-            logger.error(f"Unexpected error extracting transcript for {video_id}: {e}")
+            err_str = str(e)
+            logger.error(f"Unexpected error extracting transcript for {video_id}: {err_str}")
+            if "blocking requests from your IP" in err_str or "IpBlocked" in err_str or "RequestBlocked" in err_str:
+                clean_msg = (
+                    "YouTube blocked automatic caption extraction from the cloud server IP. "
+                    "If content chapters are detected, you can generate your plan directly—or paste a manual transcript."
+                )
+            else:
+                clean_msg = "Captions unavailable for this video. You can generate using chapters/duration or paste a manual transcript."
             return {
                 "video_id": video_id,
                 "available": False,
@@ -126,7 +134,7 @@ class TranscriptService:
                 "is_generated": False,
                 "source": "youtube",
                 "total_duration": 0.0,
-                "message": f"Could not retrieve captions: {str(e)}. You can upload a manual transcript."
+                "message": clean_msg
             }
 
     @staticmethod
