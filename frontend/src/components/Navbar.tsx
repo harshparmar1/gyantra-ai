@@ -1,12 +1,27 @@
 "use client";
 
 import React from "react";
-import { Sparkles, Video, BookOpen } from "lucide-react";
+import { Sparkles, BookOpen, Plus, LogOut, User } from "lucide-react";
+import { UserInfo } from "../types";
 
-export default function Navbar({ onReset }: { onReset?: () => void }) {
+interface NavbarProps {
+  user?: UserInfo | null;
+  activeView?: "input" | "courses" | "study";
+  onReset?: () => void;
+  onShowCourses?: () => void;
+  onLogout?: () => void;
+}
+
+export default function Navbar({
+  user,
+  activeView,
+  onReset,
+  onShowCourses,
+  onLogout,
+}: NavbarProps) {
   return (
     <header className="border-b border-slate-800 bg-slate-900/80 backdrop-blur-md sticky top-0 z-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
         <div
           className="flex items-center gap-3 cursor-pointer group"
           onClick={onReset}
@@ -23,20 +38,58 @@ export default function Navbar({ onReset }: { onReset?: () => void }) {
                 AI Engine
               </span>
             </div>
-            <p className="text-xs text-slate-400">YouTube Learning Planner</p>
+            <p className="text-xs text-slate-400 hidden sm:block">YouTube Learning Planner</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-4 text-xs">
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/60 text-slate-300">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-            <span>MongoDB Connected</span>
+        {user ? (
+          <div className="flex items-center gap-2 sm:gap-3 text-xs">
+            <button
+              onClick={onShowCourses}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition font-semibold ${
+                activeView === "courses"
+                  ? "bg-amber-500/15 text-amber-400 border-amber-500/40"
+                  : "bg-slate-800/80 hover:bg-slate-800 text-slate-300 border-slate-700/60"
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>My Courses</span>
+            </button>
+
+            <button
+              onClick={onReset}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition font-semibold ${
+                activeView === "input"
+                  ? "bg-amber-500 text-slate-950 border-amber-500"
+                  : "bg-slate-800/80 hover:bg-slate-800 text-slate-300 border-slate-700/60"
+              }`}
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">New Course</span>
+            </button>
+
+            <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-300">
+              <User className="w-3.5 h-3.5 text-amber-400" />
+              <span className="font-medium max-w-[120px] truncate">{user.name}</span>
+            </div>
+
+            <button
+              onClick={onLogout}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 transition"
+              title="Sign Out"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Logout</span>
+            </button>
           </div>
-          <div className="hidden sm:flex items-center gap-2 text-slate-400">
-            <Video className="w-4 h-4 text-rose-500" />
-            <span>Native YouTube Timestamps</span>
+        ) : (
+          <div className="flex items-center gap-3 text-xs">
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/60 text-slate-300">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+              <span>MongoDB Connected</span>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </header>
   );

@@ -5,6 +5,8 @@ import {
   LearningPlan,
   StudentProgress,
   TranscriptSegment,
+  AuthResponse,
+  UserCourseSummary,
 } from "../types";
 
 const rawApiUrl = (process.env.NEXT_PUBLIC_API_URL || "").trim().replace(/\/+$/, "");
@@ -129,5 +131,70 @@ export async function fetchDashboard(planId: string, userId = "student_default")
   const res = await fetch(`${API_BASE}/api/progress/dashboard?plan_id=${planId}&user_id=${userId}`);
   if (!res.ok) throw new Error("Failed to load student progress dashboard");
   return res.json();
+}
+
+export async function fetchUserCourses(userId: string): Promise<{ user_id: string; courses: UserCourseSummary[] }> {
+  const res = await fetch(`${API_BASE}/api/progress/courses?user_id=${encodeURIComponent(userId)}`);
+  if (!res.ok) throw new Error("Failed to load courses");
+  return res.json();
+}
+
+export async function registerUser(payload: { name: string; email: string; password: string }): Promise<AuthResponse> {
+  const res = await fetch(`${API_BASE}/api/auth/register`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || "Registration failed");
+  return data;
+}
+
+export async function loginUser(payload: { email: string; password: string }): Promise<AuthResponse> {
+  const res = await fetch(`${API_BASE}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || "Login failed");
+  return data;
+}
+
+export async function forgotPassword(email: string): Promise<{ success: boolean; message: string }> {
+  const res = await fetch(`${API_BASE}/api/auth/forgot-password`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || "Failed to send OTP");
+  return data;
+}
+
+export async function verifyResetOtp(email: string, otp: string): Promise<{ success: boolean; message: string }> {
+  const res = await fetch(`${API_BASE}/api/auth/verify-otp`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, otp }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || "OTP verification failed");
+  return data;
+}
+
+export async function resetPassword(payload: {
+  email: string;
+  otp: string;
+  new_password: string;
+}): Promise<{ success: boolean; message: string }> {
+  const res = await fetch(`${API_BASE}/api/auth/reset-password`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || "Password reset failed");
+  return data;
 }
 

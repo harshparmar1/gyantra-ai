@@ -27,6 +27,13 @@ class Settings(BaseSettings):
     OPENROUTER_MODEL: str = "liquid/lfm-3-1.7b:free"
     
     YOUTUBE_API_KEY: Optional[str] = ""
+
+    # SMTP & Auth
+    SMTP_HOST: str = "smtp.gmail.com"
+    SMTP_PORT: int = 587
+    SMTP_EMAIL: str = ""
+    SMTP_PASSWORD: str = ""
+    AUTH_SECRET: str = "gyantra-auth-secret-key"
     
     model_config = {
         "env_file": _BACKEND_ENV,

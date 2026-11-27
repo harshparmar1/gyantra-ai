@@ -210,3 +210,56 @@ class ProgressDashboardResponse(BaseModel):
     last_playback_position: float = 0.0
     days: List[DayPlan] = []
 
+# ----------------- Auth & Course Status Models -----------------
+class RegisterRequest(BaseModel):
+    name: str
+    email: str
+    password: str
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+class UserInfo(BaseModel):
+    user_id: str
+    name: str
+    email: str
+
+class AuthResponse(BaseModel):
+    success: bool
+    token: str
+    user: UserInfo
+    message: str
+
+class ForgotPasswordRequest(BaseModel):
+    email: str
+
+class VerifyOtpRequest(BaseModel):
+    email: str
+    otp: str
+
+class ResetPasswordRequest(BaseModel):
+    email: str
+    otp: str
+    new_password: str
+
+class UserCourseSummary(BaseModel):
+    plan_id: str
+    course_title: str
+    video_id: str
+    thumbnail: str
+    total_days: int
+    total_lessons: int
+    completed_lessons: int
+    overall_progress: float
+    status: str  # "In Progress" | "Completed"
+    selected_day: int = 1
+    selected_lesson_index: int = 0
+    last_playback_position: float = 0.0
+    total_duration: float = 0.0
+    created_at: Optional[str] = None
+
+class UserCoursesResponse(BaseModel):
+    user_id: str
+    courses: List[UserCourseSummary] = []
+

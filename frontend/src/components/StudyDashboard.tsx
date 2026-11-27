@@ -21,11 +21,12 @@ import { updateProgress, fetchDashboard } from "../lib/api";
 
 interface StudyDashboardProps {
   plan: LearningPlan;
+  userId?: string;
   onBackToInput: () => void;
 }
 
-export default function StudyDashboard({ plan, onBackToInput }: StudyDashboardProps) {
-  const PROGRESS_STORAGE_KEY = `gyantra_progress_${plan.plan_id}`;
+export default function StudyDashboard({ plan, userId = "student_default", onBackToInput }: StudyDashboardProps) {
+  const PROGRESS_STORAGE_KEY = `gyantra_progress_${userId}_${plan.plan_id}`;
 
   // Days state with lesson completions
   const [days, setDays] = useState<DayPlan[]>(plan.days);
@@ -127,7 +128,7 @@ export default function StudyDashboard({ plan, onBackToInput }: StudyDashboardPr
     }
 
     // 2. Sync authoritative state from MongoDB Atlas
-    fetchDashboard(plan.plan_id, "student_default")
+    fetchDashboard(plan.plan_id, userId)
       .then((dashboard) => {
         if (!isMounted || !dashboard) return;
         if (dashboard.days && dashboard.days.length > 0) {
@@ -214,7 +215,7 @@ export default function StudyDashboard({ plan, onBackToInput }: StudyDashboardPr
     try {
       setSaveStatus("Saving progress...");
       await updateProgress({
-        user_id: "student_default",
+        user_id: userId,
         plan_id: plan.plan_id,
         day_number: dayNum,
         lesson_index: idx,
@@ -315,7 +316,7 @@ export default function StudyDashboard({ plan, onBackToInput }: StudyDashboardPr
       lastPeriodicSaveRef.current = now;
       saveLocalSnapshot(daysRef.current, selectedDayRef.current, lessonIndexRef.current, currentTime);
       updateProgress({
-        user_id: "student_default",
+        user_id: userId,
         plan_id: plan.plan_id,
         day_number: selectedDayRef.current,
         lesson_index: lessonIndexRef.current,

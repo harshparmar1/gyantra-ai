@@ -24,10 +24,11 @@ import {
 import { VideoInfo, PlaylistInfo, LearningPlan } from "../types";
 
 interface Props {
+  userId?: string;
   onPlanGenerated: (plan: LearningPlan) => void;
 }
 
-export default function YouTubeInputForm({ onPlanGenerated }: Props) {
+export default function YouTubeInputForm({ userId = "student_default", onPlanGenerated }: Props) {
   const [url, setUrl] = useState("");
   const [isValidating, setIsValidating] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -156,6 +157,7 @@ export default function YouTubeInputForm({ onPlanGenerated }: Props) {
         study_days: studyDays,
         learning_level: learningLevel,
         pace: learningPace,
+        user_id: userId,
         playlist_id: playlistInfo ? playlistInfo.playlist_id : undefined,
         playlist_title: playlistInfo ? playlistInfo.title : undefined,
       });

@@ -1,5 +1,10 @@
 from fastapi import APIRouter, HTTPException, Query, status
-from app.models.schemas import ProgressUpdateRequest, ProgressUpdateResponse, ProgressDashboardResponse
+from app.models.schemas import (
+    ProgressUpdateRequest,
+    ProgressUpdateResponse,
+    ProgressDashboardResponse,
+    UserCoursesResponse,
+)
 from app.services.progress_service import ProgressService
 
 router = APIRouter(prefix="/api/progress", tags=["Progress"])
@@ -22,4 +27,11 @@ async def get_student_dashboard(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Progress record or plan not found")
 
     return ProgressDashboardResponse(**dashboard)
+
+@router.get("/courses", response_model=UserCoursesResponse)
+async def list_user_courses(
+    user_id: str = Query("student_default", description="User ID")
+):
+    courses = await ProgressService.get_user_courses(user_id=user_id)
+    return UserCoursesResponse(user_id=user_id, courses=courses)
 

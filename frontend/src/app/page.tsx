@@ -4,25 +4,57 @@ import React, { useState, useEffect } from "react";
 import Navbar from "../components/Navbar";
 import YouTubeInputForm from "../components/YouTubeInputForm";
 import StudyDashboard from "../components/StudyDashboard";
-import { LearningPlan } from "../types";
+import AuthPage from "../components/AuthPage";
+import MyCoursesView from "../components/MyCoursesView";
+import { LearningPlan, UserInfo } from "../types";
 
 export default function Home() {
+  const [user, setUser] = useState<UserInfo | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const [activePlan, setActivePlan] = useState<LearningPlan | null>(null);
+  const [activeView, setActiveView] = useState<"input" | "courses" | "study">("input");
 
-  // Load last plan from localStorage if available for quick restore
   useEffect(() => {
     try {
-      const saved = localStorage.getItem("gyantra_active_plan");
-      if (saved) {
-        setActivePlan(JSON.parse(saved));
+      const savedUser = localStorage.getItem("gyantra_user");
+      if (savedUser) {
+        setUser(JSON.parse(savedUser));
+      }
+      const savedPlan = localStorage.getItem("gyantra_active_plan");
+      if (savedPlan) {
+        setActivePlan(JSON.parse(savedPlan));
+        setActiveView("study");
       }
     } catch (e) {
-      console.warn("Could not parse saved plan from localStorage", e);
+      console.warn("Could not restore session from localStorage", e);
+    } finally {
+      setAuthChecked(true);
     }
   }, []);
 
+  const handleAuthSuccess = (loggedInUser: UserInfo, token: string) => {
+    setUser(loggedInUser);
+    try {
+      localStorage.setItem("gyantra_user", JSON.stringify(loggedInUser));
+      localStorage.setItem("gyantra_token", token);
+    } catch {}
+    setActiveView("courses");
+  };
+
+  const handleLogout = () => {
+    setUser(null);
+    setActivePlan(null);
+    setActiveView("input");
+    try {
+      localStorage.removeItem("gyantra_user");
+      localStorage.removeItem("gyantra_token");
+      localStorage.removeItem("gyantra_active_plan");
+    } catch {}
+  };
+
   const handlePlanGenerated = (plan: LearningPlan) => {
     setActivePlan(plan);
+    setActiveView("study");
     try {
       localStorage.setItem("gyantra_active_plan", JSON.stringify(plan));
     } catch {}
@@ -30,20 +62,48 @@ export default function Home() {
 
   const handleReset = () => {
     setActivePlan(null);
+    setActiveView("input");
     try {
       localStorage.removeItem("gyantra_active_plan");
     } catch {}
   };
 
+  const handleShowCourses = () => {
+    setActiveView("courses");
+  };
+
   return (
     <div className="min-h-screen bg-slate-950 flex flex-col">
-      <Navbar onReset={handleReset} />
+      <Navbar
+        user={user}
+        activeView={activeView}
+        onReset={handleReset}
+        onShowCourses={handleShowCourses}
+        onLogout={handleLogout}
+      />
 
       <main className="flex-1">
-        {!activePlan ? (
-          <YouTubeInputForm onPlanGenerated={handlePlanGenerated} />
+        {!authChecked ? (
+          <div className="py-20 text-center text-xs text-slate-500">Loading Gyantra...</div>
+        ) : !user ? (
+          <AuthPage onAuthSuccess={handleAuthSuccess} />
+        ) : activeView === "courses" ? (
+          <MyCoursesView
+            userId={user.user_id}
+            onOpenCourse={handlePlanGenerated}
+            onNewCourse={handleReset}
+          />
+        ) : activeView === "study" && activePlan ? (
+          <StudyDashboard
+            plan={activePlan}
+            userId={user.user_id}
+            onBackToInput={handleShowCourses}
+          />
         ) : (
-          <StudyDashboard plan={activePlan} onBackToInput={handleReset} />
+          <YouTubeInputForm
+            userId={user.user_id}
+            onPlanGenerated={handlePlanGenerated}
+          />
         )}
       </main>
 

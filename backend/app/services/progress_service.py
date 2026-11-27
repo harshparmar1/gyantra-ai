@@ -144,3 +144,52 @@ class ProgressService:
         except Exception as e:
             logger.error(f"Error fetching dashboard: {e}")
             return None
+
+    @staticmethod
+    async def get_user_courses(user_id: str) -> list[Dict[str, Any]]:
+        db = get_db()
+        if db is None:
+            return []
+
+        try:
+            plans_cursor = db.learning_plans.find({"user_id": user_id}, {"_id": 0}).sort("_id", -1)
+            plans = await plans_cursor.to_list(length=100)
+
+            courses = []
+            for p in plans:
+                plan_id = p.get("plan_id")
+                video_id = p.get("video_id", "")
+                total_lessons = int(p.get("total_lessons", 0) or 0)
+                progress = await db.student_progress.find_one({"user_id": user_id, "plan_id": plan_id})
+
+                completed_lessons = int(progress.get("completed_lessons", 0) or 0) if progress else 0
+                overall_progress = float(progress.get("overall_progress", 0.0) or 0.0) if progress else 0.0
+                if total_lessons > 0 and completed_lessons >= total_lessons:
+                    overall_progress = 100.0
+                    course_status = "Completed"
+                elif overall_progress >= 100.0 and total_lessons > 0:
+                    course_status = "Completed"
+                else:
+                    course_status = "In Progress"
+
+                courses.append({
+                    "plan_id": plan_id,
+                    "course_title": p.get("course_title", "Course"),
+                    "video_id": video_id,
+                    "thumbnail": f"https://img.youtube.com/vi/{video_id}/mqdefault.jpg" if video_id else "",
+                    "total_days": int(p.get("total_days", 1) or 1),
+                    "total_lessons": total_lessons,
+                    "completed_lessons": completed_lessons,
+                    "overall_progress": round(overall_progress, 1),
+                    "status": course_status,
+                    "selected_day": int(progress.get("selected_day", 1) or 1) if progress else 1,
+                    "selected_lesson_index": int(progress.get("selected_lesson_index", 0) or 0) if progress else 0,
+                    "last_playback_position": float(progress.get("last_playback_position", 0.0) or 0.0) if progress else 0.0,
+                    "total_duration": float(p.get("total_duration", 0.0) or 0.0),
+                    "created_at": str(p.get("created_at", "")),
+                })
+
+            return courses
+        except Exception as e:
+            logger.error(f"Error fetching user courses: {e}")
+            return []

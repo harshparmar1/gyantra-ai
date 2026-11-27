@@ -93,3 +93,33 @@ export interface StudentProgress {
   days: DayPlan[];
 }
 
+export interface UserInfo {
+  user_id: string;
+  name: string;
+  email: string;
+}
+
+export interface AuthResponse {
+  success: boolean;
+  token: string;
+  user: UserInfo;
+  message: string;
+}
+
+export interface UserCourseSummary {
+  plan_id: string;
+  course_title: string;
+  video_id: string;
+  thumbnail: string;
+  total_days: number;
+  total_lessons: number;
+  completed_lessons: number;
+  overall_progress: number;
+  status: "In Progress" | "Completed";
+  selected_day: number;
+  selected_lesson_index: number;
+  last_playback_position: number;
+  total_duration: number;
+  created_at?: string;
+}
+

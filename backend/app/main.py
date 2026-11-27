@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import settings
 from app.core.database import connect_to_mongo, close_mongo_connection
-from app.api.endpoints import youtube, transcripts, ai, plans, progress
+from app.api.endpoints import youtube, transcripts, ai, plans, progress, auth
 
 # Configure logging
 logging.basicConfig(
@@ -40,6 +40,7 @@ app.add_middleware(
 )
 
 # Register routes
+app.include_router(auth.router)
 app.include_router(youtube.router)
 app.include_router(transcripts.router)
 app.include_router(ai.router)
