@@ -82,14 +82,7 @@ export default function Navbar({
               <span className="hidden sm:inline">Logout</span>
             </button>
           </div>
-        ) : (
-          <div className="flex items-center gap-3 text-xs">
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/60 text-slate-300">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-              <span>MongoDB Connected</span>
-            </div>
-          </div>
-        )}
+        ) : null}
       </div>
     </header>
   );
