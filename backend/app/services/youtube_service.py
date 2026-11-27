@@ -118,6 +118,19 @@ class YouTubeService:
         return []
 
     @staticmethod
+    def _parse_iso8601_duration(iso_dur: str) -> int:
+        """Parses YouTube ISO-8601 duration (e.g. PT10H15M30S) into total seconds."""
+        if not iso_dur:
+            return 0
+        m = re.match(r'^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$', iso_dur)
+        if not m:
+            return 0
+        h = int(m.group(1) or 0)
+        mins = int(m.group(2) or 0)
+        s = int(m.group(3) or 0)
+        return h * 3600 + mins * 60 + s
+
+    @staticmethod
     async def get_video_info(url_or_id: str) -> Dict[str, Any]:
         video_id, _ = YouTubeService.extract_ids_from_url(url_or_id)
         if not video_id:
@@ -125,13 +138,53 @@ class YouTubeService:
 
         canonical_url = f"https://www.youtube.com/watch?v={video_id}"
 
-        # 1. Try yt-dlp first for complete metadata (duration, full title, channel, chapters)
+        # 1. Try YouTube Data API v3 first when configured (fast, never cloud-IP blocked)
+        if settings.YOUTUBE_API_KEY:
+            try:
+                api_url = (
+                    f"https://www.googleapis.com/youtube/v3/videos"
+                    f"?part=snippet,contentDetails,statistics&id={video_id}&key={settings.YOUTUBE_API_KEY}"
+                )
+                async with httpx.AsyncClient(timeout=8.0) as client:
+                    res = await client.get(api_url)
+                    if res.status_code == 200:
+                        items = res.json().get("items", [])
+                        if items:
+                            item = items[0]
+                            snippet = item.get("snippet", {})
+                            content_details = item.get("contentDetails", {})
+                            stats = item.get("statistics", {})
+                            dur = YouTubeService._parse_iso8601_duration(content_details.get("duration", ""))
+                            desc = snippet.get("description", "") or ""
+                            thumbs = snippet.get("thumbnails", {})
+                            thumb_url = (
+                                thumbs.get("maxres", {}).get("url")
+                                or thumbs.get("high", {}).get("url")
+                                or thumbs.get("medium", {}).get("url")
+                                or f"https://img.youtube.com/vi/{video_id}/hqdefault.jpg"
+                            )
+                            chapters = YouTubeService.extract_chapters_from_info({"description": desc}, float(dur))
+                            return {
+                                "video_id": video_id,
+                                "title": snippet.get("title", f"YouTube Video ({video_id})"),
+                                "thumbnail": thumb_url,
+                                "channel_name": snippet.get("channelTitle", "YouTube Creator"),
+                                "duration": dur,
+                                "description": desc[:3000],
+                                "view_count": int(stats.get("viewCount", 0) or 0),
+                                "chapters": chapters
+                            }
+            except Exception as e:
+                logger.warning(f"YouTube Data API v3 failed for {video_id}: {e}. Trying yt-dlp.")
+
+        # 2. Try yt-dlp with strict socket timeout so serverless never hangs
         try:
             ydl_opts = {
                 'quiet': True,
                 'no_warnings': True,
                 'skip_download': True,
                 'extract_flat': False,
+                'socket_timeout': 5,
             }
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                 info = ydl.extract_info(canonical_url, download=False)
